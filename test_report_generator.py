@@ -1,0 +1,141 @@
+import unittest
+import os
+import csv
+import tempfile
+from decimal import Decimal
+
+from report_generator import (
+    clean_data,
+    compute_summary,
+    flag_suspicious,
+    preflight_checks,
+    to_money
+)
+
+
+class TestReportGenerator(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+
+        self.test_csv = os.path.join(
+            self.temp_dir.name,
+            "test_mock_data.csv"
+        )
+
+        with open(self.test_csv, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["2026-10-01", "Laptop", "2", "100.00"])
+            writer.writerow(["2026-10-02", "Mouse", "5", "20.00"])
+            writer.writerow(["", "Monitor", "1", "300.00"])
+            writer.writerow(["2026-10-03", "Keyboard", "-1", "50.00"])
+            writer.writerow(["2026-10-01", "Laptop", "2", "100.00"])
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_to_money(self):
+        self.assertEqual(
+            to_money(Decimal("10.555")),
+            Decimal("10.56")
+        )
+
+        self.assertEqual(
+            to_money(Decimal("10.00")),
+            Decimal("10.00")
+        )
+
+    def test_preflight_missing_file(self):
+        missing_file = os.path.join(
+            self.temp_dir.name,
+            "does_not_exist.csv"
+        )
+
+        self.assertFalse(preflight_checks(missing_file))
+
+    def test_clean_data(self):
+        cleaned, reasons, rejected = clean_data(self.test_csv)
+
+        self.assertEqual(len(cleaned), 4)
+        self.assertEqual(reasons["missing_date"], 1)
+        self.assertEqual(len(rejected), 1)
+
+        self.assertEqual(
+            cleaned[0]["Price"],
+            Decimal("100.00")
+        )
+    def test_compute_summary(self):
+        mock_cleaned = [
+            {
+                "Date": "2026-10-01",
+                "Product": "Laptop",
+                "Quantity": 2,
+                "Price": Decimal("100.00")
+            },
+            {
+                "Date": "2026-10-02",
+                "Product": "Mouse",
+                "Quantity": 1,
+                "Price": Decimal("20.00")
+            }
+        ]
+
+        summary = compute_summary(mock_cleaned)
+
+        self.assertEqual(
+            summary["total_revenue"],
+            Decimal("220.00")
+        )
+
+        self.assertEqual(summary["top_product"], "Laptop")
+
+        self.assertEqual(
+            summary["by_product"]["Laptop"],
+            Decimal("200.00")
+        )
+
+    def test_flag_suspicious(self):
+        mock_cleaned = [
+            {
+                "Date": "2026-10-01",
+                "Product": "Laptop",
+                "Quantity": -1,
+                "Price": Decimal("100.00")
+            }
+        ]
+
+        flags = flag_suspicious(mock_cleaned)
+
+        self.assertEqual(len(flags), 1)
+        self.assertEqual(flags[0]["flag"], "negative_quantity")
+
+    def test_duplicate_detection(self):
+        mock_cleaned = [
+            {
+                "Date": "2026-10-01",
+                "Product": "Laptop",
+                "Quantity": 2,
+                "Price": Decimal("100.00")
+            },
+            {
+                "Date": "2026-10-01",
+                "Product": "Laptop",
+                "Quantity": 2,
+                "Price": Decimal("100.00")
+            }
+        ]
+
+        flags = flag_suspicious(mock_cleaned)
+
+        duplicate_flags = [
+            flag for flag in flags
+            if flag["flag"] == "possible_duplicate"
+        ]
+
+        self.assertEqual(len(duplicate_flags), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
