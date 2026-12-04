@@ -270,10 +270,6 @@ def safe_output_path(input_path, output_dir=None):
         n += 1
 
 def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_dir=None):
-    if not cleaned:
-        print("No clean data — report not written.")
-        return
-        
     output = safe_output_path(input_file, output_dir)
     wb = Workbook()
 

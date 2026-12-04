@@ -3,13 +3,15 @@ import os
 import csv
 import tempfile
 from decimal import Decimal
+from openpyxl import load_workbook
 
 from report_generator import (
     clean_data,
     compute_summary,
     flag_suspicious,
     preflight_checks,
-    to_money
+    to_money,
+    write_excel
 )
 
 
@@ -209,6 +211,58 @@ class TestReportGenerator(unittest.TestCase):
         self.assertFalse(
             preflight_checks(csv_path, encoding="utf-8")
         )
+
+    def test_report_generated_when_all_records_rejected(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "all_rejected.csv"
+        )
+
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["", "Laptop", "2", "100.00"])
+            writer.writerow(["2026-12-01", "Mouse", "abc", "20.00"])
+
+        cleaned, reasons, rejected = clean_data(csv_path)
+
+        summary = compute_summary(cleaned)
+        flags = flag_suspicious(cleaned)
+
+        output_dir = os.path.join(self.temp_dir.name, "reports")
+
+        write_excel(
+            cleaned,
+            summary,
+            reasons,
+            rejected,
+            flags,
+            csv_path,
+            output_dir
+        )
+
+        report_path = os.path.join(
+            output_dir,
+            "all_rejected_report.xlsx"
+        )
+
+        self.assertTrue(os.path.exists(report_path))
+
+        wb = load_workbook(report_path)
+
+        self.assertEqual(
+            wb.sheetnames,
+            ["Summary", "Details", "Audit", "Rejected Records", "Flags"]
+        )
+
+        self.assertEqual(wb["Details"].max_row, 1)
+        self.assertEqual(wb["Audit"]["B2"].value, 0)
+        self.assertEqual(wb["Audit"]["B3"].value, 2)
+        self.assertEqual(wb["Rejected Records"].max_row, 3)
+        self.assertEqual(wb["Flags"]["B3"].value, 0)
+
+        wb.close()
+
 
 if __name__ == "__main__":
     unittest.main()
