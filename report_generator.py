@@ -39,7 +39,7 @@ def apply_money_format(ws, column_index, start_row, end_row):
     for r in range(start_row, end_row + 1):
         ws.cell(row=r, column=column_index).number_format = MONEY_FORMAT
 
-def preflight_checks(path):
+def preflight_checks(path, encoding="utf-8", delimiter=","):
     """Check the file before processing. Returns True if safe to proceed."""
     if not os.path.exists(path):
         print("ERROR: File not found: " + path)
@@ -50,12 +50,13 @@ def preflight_checks(path):
         print("ERROR: File is empty: " + path)
         return False
 
-    # read just the header row
+    # Read just the header row using the selected CSV settings.
     try:
-        with open(path, "r", newline="", encoding="utf-8") as f:
-            reader = csv.reader(f)
+        with open(path, "r", newline="", encoding=encoding) as f:
+            reader = csv.reader(f, delimiter=delimiter)
             header = next(reader, None)
-    except Exception as e:
+
+    except (OSError, UnicodeError, csv.Error, LookupError) as e:
         print("ERROR: Could not read file: " + str(e))
         return False
 
@@ -64,6 +65,7 @@ def preflight_checks(path):
         return False
 
     missing = [c for c in REQUIRED_COLUMNS if c not in header]
+
     if missing:
         print("ERROR: Missing required column(s): " + ", ".join(missing))
         print("Found columns: " + ", ".join(header))
@@ -94,24 +96,37 @@ def flag_suspicious(cleaned):
 
     return flags
 
-def inspect_data(file_path):
+def inspect_data(file_path, encoding="utf-8", delimiter=","):
+    """Inspect CSV structure and display sample records."""
     if not os.path.exists(file_path):
         print("ERROR: File not found: " + file_path)
-        return
-    with open(file_path, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
+        return False
 
-    print("Columns: " + str(reader.fieldnames))
-    print("Row count: " + str(len(rows)))
-    print("--- First 3 rows ---")
-    for r in rows[:3]:
-        print(r)
-    print("--- Last 2 rows ---")
-    for r in rows[-2:]:
-        print(r)
+    try:
+        with open(file_path, "r", newline="", encoding=encoding) as f:
+            reader = csv.DictReader(f, delimiter=delimiter)
+            rows = list(reader)
 
-def clean_data(file_path):
+        print("Columns: " + str(reader.fieldnames))
+        print("Row count: " + str(len(rows)))
+        print("--- First 3 rows ---")
+
+        for r in rows[:3]:
+            print(r)
+
+        print("--- Last 2 rows ---")
+
+        for r in rows[-2:]:
+            print(r)
+
+        return True
+
+    except (OSError, UnicodeError, csv.Error, LookupError) as e:
+        print("ERROR: Could not inspect file: " + str(e))
+        return False
+
+def clean_data(file_path, encoding="utf-8", delimiter=","):
+    """Clean CSV records and preserve rejected rows for review."""
     if not os.path.exists(file_path):
         print("ERROR: File not found: " + file_path)
         return [], {}, []
@@ -127,53 +142,58 @@ def clean_data(file_path):
         "invalid_number": 0,
     }
 
-    with open(file_path, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
+    try:
+        with open(file_path, "r", newline="", encoding=encoding) as f:
+            reader = csv.DictReader(f, delimiter=delimiter)
 
-        for i, row in enumerate(reader, start=2):
-            original_row = row.copy()
+            for i, row in enumerate(reader, start=2):
+                original_row = row.copy()
 
-            row = {
-                k: (v.strip() if isinstance(v, str) else v)
-                for k, v in row.items()
-            }
+                row = {
+                    k: (v.strip() if isinstance(v, str) else v)
+                    for k, v in row.items()
+                }
 
-            reason = None
+                reason = None
 
-            if not row["Date"]:
-                reason = "missing_date"
+                if not row["Date"]:
+                    reason = "missing_date"
 
-            elif not row["Product"]:
-                reason = "missing_product"
+                elif not row["Product"]:
+                    reason = "missing_product"
 
-            elif not row["Quantity"]:
-                reason = "missing_quantity"
+                elif not row["Quantity"]:
+                    reason = "missing_quantity"
 
-            elif not row["Price"]:
-                reason = "missing_price"
+                elif not row["Price"]:
+                    reason = "missing_price"
 
-            if reason is None:
-                row["Product"] = row["Product"].title()
+                if reason is None:
+                    row["Product"] = row["Product"].title()
 
-                try:
-                    row["Quantity"] = int(row["Quantity"])
-                    row["Price"] = Decimal(row["Price"])
+                    try:
+                        row["Quantity"] = int(row["Quantity"])
+                        row["Price"] = Decimal(row["Price"])
 
-                except (ValueError, ArithmeticError):
-                    reason = "invalid_number"
+                    except (ValueError, ArithmeticError):
+                        reason = "invalid_number"
 
-            if reason:
-                dropped_reasons[reason] += 1
+                if reason:
+                    dropped_reasons[reason] += 1
 
-                rejected_rows.append({
-                    "row_number": i,
-                    "reason": reason,
-                    "raw": original_row,
-                })
+                    rejected_rows.append({
+                        "row_number": i,
+                        "reason": reason,
+                        "raw": original_row,
+                    })
 
-                continue
+                    continue
 
-            cleaned.append(row)
+                cleaned.append(row)
+
+    except (OSError, UnicodeError, csv.Error, LookupError) as e:
+        print("ERROR: Could not clean file: " + str(e))
+        return None
 
     total_dropped = sum(dropped_reasons.values())
 
@@ -380,13 +400,15 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
     print("Saved: " + output)
 
 def main():
-    # 1. Set up the argument parser
     parser = argparse.ArgumentParser(
         description="Clean a sales CSV and generate a formatted Excel report.",
-        epilog="Example: python report_generator.py sales.csv --output-dir reports/"
+        epilog='Example: python report_generator.py sales.csv --delimiter ";"'
     )
 
-    parser.add_argument("input_file", help="Path to the input CSV file")
+    parser.add_argument(
+        "input_file",
+        help="Path to the input CSV file"
+    )
 
     parser.add_argument(
         "--output-dir",
@@ -400,50 +422,75 @@ def main():
         help="Print detailed processing steps"
     )
 
-    # 2. Parse the arguments
+    parser.add_argument(
+        "--encoding",
+        default="utf-8",
+        help="CSV character encoding (default: utf-8)"
+    )
+
+    parser.add_argument(
+        "--delimiter",
+        default=",",
+        help="CSV delimiter character (default: comma)"
+    )
+
     args = parser.parse_args()
 
-    # 3. Assign arguments to variables
     INPUT_FILE = args.input_file
     OUTPUT_DIR = args.output_dir
+    ENCODING = args.encoding
+    DELIMITER = args.delimiter
 
-    # 4. Print additional information only when verbose mode is enabled
+    if len(DELIMITER) != 1:
+        parser.error("--delimiter must be exactly one character.")
+
     if args.verbose:
         print("--- VERBOSE MODE ---")
         print("Input file: " + INPUT_FILE)
         print("Output directory: " + str(OUTPUT_DIR))
+        print("Encoding: " + ENCODING)
+        print("Delimiter: " + repr(DELIMITER))
 
-    # 5. Pre-flight check
     print("--- PRE-FLIGHT ---")
-    if not preflight_checks(INPUT_FILE):
+
+    if not preflight_checks(INPUT_FILE, ENCODING, DELIMITER):
         print("Aborted.")
         sys.exit(1)
 
-    # 6. Inspect the data
     print("--- INSPECTION ---")
-    inspect_data(INPUT_FILE)
 
-    # 7. Clean the data
+    if not inspect_data(INPUT_FILE, ENCODING, DELIMITER):
+        print("Aborted.")
+        sys.exit(1)
+
     print("--- CLEANING ---")
-    cleaned, reasons, rejected = clean_data(INPUT_FILE)
 
-    # 8. Identify suspicious records
+    result = clean_data(INPUT_FILE, ENCODING, DELIMITER)
+
+    if result is None:
+        print("Aborted.")
+        sys.exit(1)
+
+    cleaned, reasons, rejected = result
+
     print("--- FLAGS ---")
+
     flags = flag_suspicious(cleaned)
 
     if flags:
         print("Flagged for review: " + str(len(flags)))
+
         for f in flags:
             print("  cleaned row " + str(f["cleaned_row"]) + ": " + f["flag"])
     else:
         print("No flags.")
 
-    # 9. Calculate the summary
     print("--- SUMMARY ---")
+
     summary = compute_summary(cleaned)
 
-    # 10. Generate the Excel report
     print("--- EXCEL ---")
+
     write_excel(
         cleaned,
         summary,
