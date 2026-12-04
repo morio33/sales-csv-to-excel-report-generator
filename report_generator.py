@@ -360,6 +360,8 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
         ])
     apply_money_format(ws4, 7, 2, ws4.max_row)
     set_widths(ws4, [8, 18, 12, 18, 10, 12, 18])
+    ws4.freeze_panes = "A2"
+    ws4.auto_filter.ref = "A1:G" + str(ws4.max_row)
 
     # --- Sheet 5: Flags ---
     ws5 = wb.create_sheet("Flags")
@@ -392,6 +394,8 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
         if isinstance(lt, Decimal) and lt < 0:
             ws5.cell(row=r, column=7).fill = NEG_FILL
     set_widths(ws5, [12, 20, 12, 18, 10, 12, 14])
+    ws5.freeze_panes = "A7"
+    ws5.auto_filter.ref = "A6:G" + str(ws5.max_row)
     wb.save(output)
     print("Saved: " + output)
 

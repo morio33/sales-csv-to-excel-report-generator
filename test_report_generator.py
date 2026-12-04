@@ -261,6 +261,16 @@ class TestReportGenerator(unittest.TestCase):
         self.assertEqual(wb["Rejected Records"].max_row, 3)
         self.assertEqual(wb["Flags"]["B3"].value, 0)
 
+        # Verify worksheet navigation settings
+        self.assertEqual(wb["Details"].freeze_panes, "A2")
+        self.assertEqual(wb["Details"].auto_filter.ref, "A1:E1")
+
+        self.assertEqual(wb["Rejected Records"].freeze_panes, "A2")
+        self.assertEqual(wb["Rejected Records"].auto_filter.ref, "A1:G3")
+
+        self.assertEqual(wb["Flags"].freeze_panes, "A7")
+        self.assertEqual(wb["Flags"].auto_filter.ref, "A6:G6")
+
         wb.close()
 
 
