@@ -137,5 +137,78 @@ class TestReportGenerator(unittest.TestCase):
         self.assertEqual(len(duplicate_flags), 1)
 
 
+    def test_windows1252_encoding(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "windows1252.csv"
+        )
+
+        with open(csv_path, "w", newline="", encoding="cp1252") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["2026-12-01", "Café", "2", "15.50"])
+
+        self.assertTrue(
+            preflight_checks(csv_path, encoding="cp1252")
+        )
+
+        cleaned, reasons, rejected = clean_data(
+            csv_path,
+            encoding="cp1252"
+        )
+
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]["Product"], "Café")
+
+    def test_semicolon_delimiter(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "semicolon.csv"
+        )
+
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f, delimiter=";")
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["2026-12-01", "Laptop", "2", "100.00"])
+
+        self.assertTrue(
+            preflight_checks(csv_path, delimiter=";")
+        )
+
+        cleaned, reasons, rejected = clean_data(
+            csv_path,
+            delimiter=";"
+        )
+
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]["Product"], "Laptop")
+
+    def test_invalid_utf8_returns_none(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "invalid_utf8.csv"
+        )
+
+        with open(csv_path, "wb") as f:
+            f.write(b"Date,Product,Quantity,Price\n")
+            f.write(b"2026-12-01,Caf\xe9,2,15.50\n")
+
+        result = clean_data(csv_path, encoding="utf-8")
+
+        self.assertIsNone(result)
+
+    def test_preflight_rejects_invalid_utf8_header(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "invalid_header.csv"
+        )
+
+        with open(csv_path, "wb") as f:
+            f.write(b"Date,Product,Quantity,Price\xe9\n")
+
+        self.assertFalse(
+            preflight_checks(csv_path, encoding="utf-8")
+        )
+
 if __name__ == "__main__":
     unittest.main()

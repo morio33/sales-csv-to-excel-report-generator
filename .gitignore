@@ -9,3 +9,4 @@ venv/
 Thumbs.db
 *_report.xlsx
 !demo/sales_report.xlsx
+technical_tests/
