@@ -7,6 +7,7 @@ from openpyxl.utils import get_column_letter
 
 import sys
 import argparse
+from datetime import date, datetime
 
 REQUIRED_COLUMNS = ["Date", "Product", "Quantity", "Price"]
 
@@ -20,6 +21,8 @@ HEADER_FONT = Font(bold=True, color="FFFFFF")
 TITLE_FONT = Font(bold=True, size=14)
 NEG_FILL = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
 MONEY_FORMAT = '"$"#,##0.00;[Red]-"$"#,##0.00'
+DATE_FORMAT = "dd-mmm-yyyy"
+QUANTITY_FORMAT = '#,##0;[Red]-#,##0'
 
 def style_header_row(ws, row_number, num_cols):
     for col in range(1, num_cols + 1):
@@ -38,6 +41,13 @@ def apply_money_format(ws, column_index, start_row, end_row):
 
     for r in range(start_row, end_row + 1):
         ws.cell(row=r, column=column_index).number_format = MONEY_FORMAT
+
+def to_excel_date(value):
+    """Convert valid ISO dates to Excel dates; preserve other values."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return value
 
 def preflight_checks(path, encoding="utf-8", delimiter=","):
     """Check the file before processing. Returns True if safe to proceed."""
@@ -284,7 +294,7 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
     ws.append(["Metric", "Value"])
     style_header_row(ws, ws.max_row, 2)
     ws.append(["Total revenue", to_money(summary["total_revenue"])])
-    ws["B4"].number_format = '$#,##0.00'
+    ws["B4"].number_format = MONEY_FORMAT
     ws.append(["Top product", summary["top_product"]])
     ws.append([])
 
@@ -311,18 +321,23 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
     style_header_row(ws2, 1, 5)
     for row in cleaned:
         ws2.append([
-            row["Date"],
+            to_excel_date(row["Date"]),
             row["Product"],
             row["Quantity"],
             to_money(row["Price"]),
             to_money(row["Price"] * row["Quantity"]),
         ])
+    for r in range(2, ws2.max_row + 1):
+        cell = ws2.cell(row=r, column=1)
+        if isinstance(cell.value, date):
+            cell.number_format = DATE_FORMAT
     apply_money_format(ws2, 4, 2, ws2.max_row)
     apply_money_format(ws2, 5, 2, ws2.max_row)
     set_widths(ws2, [12, 18, 10, 12, 14])
     ws2.freeze_panes = "A2"
     ws2.auto_filter.ref = "A1:E" + str(ws2.max_row)
-
+    for r in range(2, ws2.max_row + 1):
+        ws2.cell(row=r, column=3).number_format = QUANTITY_FORMAT
     # --- Sheet 3: Audit ---
     ws3 = wb.create_sheet("Audit")
     ws3.append(["Audit summary", ""])
@@ -381,12 +396,19 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
         ws5.append([
             f["cleaned_row"],
             f["flag"],
-            d["Date"],
+            to_excel_date(d["Date"]),
             d["Product"],
             d["Quantity"],
             to_money(d["Price"]),
             line_total,
         ])
+    for r in range(flag_start, ws5.max_row + 1):
+        cell = ws5.cell(row=r, column=3)
+        if isinstance(cell.value, date):
+            cell.number_format = DATE_FORMAT
+
+    for r in range(flag_start, ws5.max_row + 1):
+        ws5.cell(row=r, column=5).number_format = QUANTITY_FORMAT
     apply_money_format(ws5, 6, flag_start, ws5.max_row)
     apply_money_format(ws5, 7, flag_start, ws5.max_row)
     for r in range(flag_start, ws5.max_row + 1):

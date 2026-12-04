@@ -273,6 +273,69 @@ class TestReportGenerator(unittest.TestCase):
 
         wb.close()
 
+    def test_excel_date_quantity_and_currency_formatting(self):
+        cleaned, reasons, rejected = clean_data(self.test_csv)
+        summary = compute_summary(cleaned)
+        flags = flag_suspicious(cleaned)
+
+        output_dir = os.path.join(self.temp_dir.name, "format_reports")
+
+        write_excel(
+            cleaned,
+            summary,
+            reasons,
+            rejected,
+            flags,
+            self.test_csv,
+            output_dir
+        )
+
+        report_path = os.path.join(
+            output_dir,
+            "test_mock_data_report.xlsx"
+        )
+
+        wb = load_workbook(report_path)
+
+        # Check date formatting in Details
+        date_cell = wb["Details"]["A2"]
+        self.assertTrue(date_cell.is_date)
+        self.assertEqual(date_cell.value.strftime("%d-%b-%Y"), "01-Oct-2026")
+        self.assertEqual(date_cell.number_format, "dd-mmm-yyyy")
+
+        # Check quantity formatting in Details
+        self.assertEqual(
+            wb["Details"]["C2"].number_format,
+            '#,##0;[Red]-#,##0'
+        )
+
+        # Check currency formatting
+        self.assertEqual(
+            wb["Summary"]["B4"].number_format,
+            '"$"#,##0.00;[Red]-"$"#,##0.00'
+        )
+
+        self.assertEqual(
+            wb["Details"]["D2"].number_format,
+            '"$"#,##0.00;[Red]-"$"#,##0.00'
+        )
+
+        # Check date and quantity formatting in Flags
+        flag_date = wb["Flags"]["C7"]
+        self.assertTrue(flag_date.is_date)
+        self.assertEqual(flag_date.number_format, "dd-mmm-yyyy")
+        self.assertEqual(
+            wb["Flags"]["E7"].number_format,
+            '#,##0;[Red]-#,##0'
+        )
+
+        # Check rejected raw quantity remains text
+        self.assertEqual(
+            wb["Rejected Records"]["E2"].value,
+            "1"
+        )
+
+        wb.close()
 
 if __name__ == "__main__":
     unittest.main()
