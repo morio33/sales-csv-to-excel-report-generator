@@ -68,6 +68,28 @@ class TestReportGenerator(unittest.TestCase):
             cleaned[0]["Price"],
             Decimal("100.00")
         )
+
+    def test_invalid_date_is_rejected(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "invalid_date.csv"
+        )
+
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["2026-10-01", "Laptop", "2", "100.00"])
+            writer.writerow(["2026-02-30", "Mouse", "1", "20.00"])
+            writer.writerow(["2026-2-3", "Keyboard", "1", "50.00"])
+
+        cleaned, reasons, rejected = clean_data(csv_path)
+
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(reasons["invalid_date"], 2)
+        self.assertEqual(len(rejected), 2)
+        self.assertEqual(rejected[0]["raw"]["Date"], "2026-02-30")
+        self.assertEqual(rejected[1]["raw"]["Date"], "2026-2-3")
+
     def test_compute_summary(self):
         mock_cleaned = [
             {

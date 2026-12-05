@@ -146,6 +146,7 @@ def clean_data(file_path, encoding="utf-8", delimiter=","):
 
     dropped_reasons = {
         "missing_date": 0,
+        "invalid_date": 0,
         "missing_product": 0,
         "missing_quantity": 0,
         "missing_price": 0,
@@ -177,6 +178,16 @@ def clean_data(file_path, encoding="utf-8", delimiter=","):
 
                 elif not row["Price"]:
                     reason = "missing_price"
+
+                if reason is None:
+                    try:
+                        parsed_date = datetime.strptime(
+                            row["Date"], "%Y-%m-%d"
+                        )
+                        if parsed_date.strftime("%Y-%m-%d") != row["Date"]:
+                            reason = "invalid_date"
+                    except ValueError:
+                        reason = "invalid_date"
 
                 if reason is None:
                     row["Product"] = row["Product"].title()
