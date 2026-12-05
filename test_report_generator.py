@@ -278,10 +278,15 @@ class TestReportGenerator(unittest.TestCase):
         )
 
         self.assertEqual(wb["Details"].max_row, 1)
-        self.assertEqual(wb["Audit"]["B2"].value, 0)
-        self.assertEqual(wb["Audit"]["B3"].value, 2)
+        self.assertEqual(wb["Audit"]["B2"].value, 2)
+        self.assertEqual(wb["Audit"]["B3"].value, 0)
+        self.assertEqual(wb["Audit"]["B4"].value, 2)
         self.assertEqual(wb["Rejected Records"].max_row, 3)
         self.assertEqual(wb["Flags"]["B3"].value, 0)
+        self.assertEqual(
+            wb["Flags"]["B4"].value,
+            "No transactions were flagged for review by the current checks."
+        )
 
         # Verify worksheet navigation settings
         self.assertEqual(wb["Details"].freeze_panes, "A2")

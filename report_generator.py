@@ -351,8 +351,9 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
         ws2.cell(row=r, column=3).number_format = QUANTITY_FORMAT
     # --- Sheet 3: Audit ---
     ws3 = wb.create_sheet("Audit")
-    ws3.append(["Audit summary", ""])
+    ws3.append(["Audit summary", "Count"])
     ws3["A1"].font = TITLE_FONT
+    ws3.append(["Total input records", len(cleaned) + sum(reasons.values())])
     ws3.append(["Cleaned rows", len(cleaned)])
     ws3.append(["Dropped rows", sum(reasons.values())])
     ws3.append([])
@@ -395,8 +396,18 @@ def write_excel(cleaned, summary, reasons, rejected, flags, input_file, output_d
     ws5["A1"].font = TITLE_FONT
     ws5.append([])
     ws5.append(["Total flags", len(flags)])
-    ws5.append(["Note", "These rows are INCLUDED in the totals. "
-                        "Review each one and decide if it is legitimate."])
+    if flags:
+        note = (
+            "These rows are INCLUDED in the totals. "
+            "Review each one and decide if it is legitimate."
+        )
+    else:
+        note = (
+            "No transactions were flagged for review "
+            "by the current checks."
+        )
+
+    ws5.append(["Note", note])
     ws5.append([])
     ws5.append(["Cleaned Row", "Flag", "Date", "Product", "Quantity", "Price", "Line Total"])
     style_header_row(ws5, ws5.max_row, 7)
