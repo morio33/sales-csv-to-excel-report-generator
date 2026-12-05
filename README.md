@@ -6,9 +6,15 @@ The application validates and cleans sales records, calculates revenue summaries
 
 ## Project Overview
 
-Small businesses often receive sales data in CSV format that requires manual cleaning and reporting.
+Small businesses and bookkeeping professionals often receive sales data in CSV format that requires manual checking, cleaning, and reporting.
 
-This project demonstrates how Python can automate that process, reduce repetitive spreadsheet work, and provide a clearer record of data quality issues.
+This tool automates much of that repetitive work by validating sales records, identifying incomplete or suspicious transactions, calculating revenue summaries, and generating an organised Excel workbook. It helps users review their sales data more efficiently while maintaining a record of rejected transactions and data-quality issues.
+
+### What You Provide and Receive
+
+**You provide:** A sales CSV file containing transaction dates, product names, quantities, and unit prices.
+
+**You receive:** An organised Excel workbook containing revenue summaries, cleaned sales records, an audit summary, rejected transactions with explanations, and records flagged for human review.
 
 ## Features
 
@@ -95,6 +101,18 @@ Enable verbose output:
 python report_generator.py raw_sales_messy.csv --verbose
 ```
 
+Specify a different CSV encoding:
+
+```bash
+python report_generator.py raw_sales_messy.csv --encoding cp1252
+```
+
+Specify a different CSV delimiter (for example, a semicolon):
+
+```bash
+python report_generator.py raw_sales_messy.csv --delimiter ";"
+```
+
 ## Input Data Format
 
 The application expects a CSV file containing these required columns:
@@ -172,14 +190,20 @@ python -m unittest test_report_generator.py -v
 
 The tests cover:
 
-- Data cleaning.
-- Summary calculations.
+- Data cleaning and validation.
+- Revenue summary calculations.
 - Duplicate detection.
 - Suspicious-record flagging.
 - Missing-file handling.
-- Monetary conversion.
+- Monetary conversion and financial rounding.
+- CSV encoding support.
+- Alternative CSV delimiters.
+- Invalid encoding error handling.
+- Report generation when all records are rejected.
+- Excel date and quantity formatting.
+- Excel currency formatting.
 
-The current test suite contains six tests.
+The current test suite contains 12 automated tests covering data validation, CSV compatibility, error handling, report generation, and Excel formatting.
 
 ## Design Considerations
 
@@ -192,6 +216,8 @@ The current test suite contains six tests.
 **Safe output handling:** Existing reports are not intentionally overwritten when new reports are generated.
 
 ## Limitations
+
+This project is a portfolio prototype. Generated reports should be reviewed and validated before being used for business or financial decisions.
 
 - The application expects the specified CSV column names.
 - It does not connect directly to accounting software or external databases.
