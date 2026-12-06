@@ -49,7 +49,7 @@ def to_excel_date(value):
     except (ValueError, TypeError):
         return value
 
-def preflight_checks(path, encoding="utf-8", delimiter=","):
+def preflight_checks(path, encoding="utf-8-sig", delimiter=","):
     """Check the file before processing. Returns True if safe to proceed."""
     if not os.path.exists(path):
         print("ERROR: File not found: " + path)
@@ -106,7 +106,7 @@ def flag_suspicious(cleaned):
 
     return flags
 
-def inspect_data(file_path, encoding="utf-8", delimiter=","):
+def inspect_data(file_path, encoding="utf-8-sig", delimiter=","):
     """Inspect CSV structure and display sample records."""
     if not os.path.exists(file_path):
         print("ERROR: File not found: " + file_path)
@@ -135,7 +135,7 @@ def inspect_data(file_path, encoding="utf-8", delimiter=","):
         print("ERROR: Could not inspect file: " + str(e))
         return False
 
-def clean_data(file_path, encoding="utf-8", delimiter=","):
+def clean_data(file_path, encoding="utf-8-sig", delimiter=","):
     """Clean CSV records and preserve rejected rows for review."""
     if not os.path.exists(file_path):
         print("ERROR: File not found: " + file_path)
@@ -468,8 +468,8 @@ def main():
 
     parser.add_argument(
         "--encoding",
-        default="utf-8",
-        help="CSV character encoding (default: utf-8)"
+        default="utf-8-sig",
+        help="CSV character encoding (default: utf-8-sig)"
     )
 
     parser.add_argument(

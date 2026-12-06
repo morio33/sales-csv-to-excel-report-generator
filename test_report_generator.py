@@ -160,6 +160,23 @@ class TestReportGenerator(unittest.TestCase):
 
         self.assertEqual(len(duplicate_flags), 1)
 
+    def test_utf8_bom_encoding(self):
+        csv_path = os.path.join(
+            self.temp_dir.name,
+            "utf8_bom.csv"
+        )
+
+        with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Date", "Product", "Quantity", "Price"])
+            writer.writerow(["2026-12-01", "Café", "2", "15.50"])
+
+        self.assertTrue(preflight_checks(csv_path))
+
+        cleaned, reasons, rejected = clean_data(csv_path)
+
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]["Product"], "Café")
 
     def test_windows1252_encoding(self):
         csv_path = os.path.join(
